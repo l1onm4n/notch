@@ -1,0 +1,253 @@
+import { Line, Day, Hour, Meter, Device, FileRow, Label, Card, Pill } from "common.slint";
+
+// Everything pages 1 to 6 show. Filled from Rust.
+export global Pages {
+    in property <[Line]> lyrics;
+    in property <int> lyric-line: -1;
+    in property <bool> lyrics-timed;
+    in property <string> lyrics-message;
+
+    in property <string> month;
+    in property <string> year;
+    in property <string> day-number;
+    in property <string> weekday;
+    in property <[string]> weekdays;
+    in property <[Day]> days;
+
+    in property <bool> weather-ready;
+    in property <string> weather-message;
+    in property <bool> weather-needs-place;
+    in property <string> weather-name;
+    in property <string> weather-text;
+    in property <string> weather-details;
+    in property <string> weather-air;
+    in property <string> weather-temperature;
+    in property <image> weather-icon;
+    in property <[Hour]> hours;
+
+    in property <[Meter]> meters;
+    in property <[Device]> devices;
+    in property <[FileRow]> files;
+
+    callback settings();
+    callback open-file(string);
+    callback open-downloads();
+}
+
+component Page inherits Rectangle {
+    in property <bool> current;
+    in property <float> fade;
+    width: 380px;
+    height: 184px;
+    y: current ? 0px : 16px;
+    opacity: current ? fade : 0;
+    visible: self.opacity > 0;
+    animate y, opacity { duration: 220ms; easing: ease-out; }
+}
+
+export component MorePages inherits Rectangle {
+    in property <int> page;
+    in property <float> fade;
+    in property <bool> music;
+    width: 380px;
+    height: 184px;
+
+    // Lyrics
+    Page {
+        current: root.page == 1;
+        fade: root.fade;
+        Rectangle {
+            x: 24px;
+            y: 14px;
+            width: 326px;
+            height: 156px;
+            clip: true;
+            if Pages.lyrics-message == "" && root.music: Rectangle {
+                // Every verse has a row of the same height, so the sung one can stay in place
+                y: 40px - max(0, Pages.lyric-line) * 46px;
+                height: Pages.lyrics.length * 46px;
+                animate y { duration: 380ms; easing: ease-in-out; }
+                for line[i] in Pages.lyrics: Label {
+                    x: 0;
+                    y: i * 46px;
+                    width: 326px;
+                    height: 44px;
+                    text: line.text;
+                    wrap: word-wrap;
+                    font-size: 16px;
+                    font-weight: 700;
+                    opacity: !Pages.lyrics-timed ? 0.85 : i == Pages.lyric-line ? 1 : 0.32;
+                    animate opacity { duration: 250ms; }
+                }
+            }
+        }
+        if Pages.lyrics-message != "" || !root.music: Label {
+            text: root.music ? Pages.lyrics-message : "Gerade läuft keine Musik";
+            horizontal-alignment: center;
+            color: #a1a1a6;
+            font-size: 13px;
+        }
+    }
+
+    // Calendar
+    Page {
+        current: root.page == 2;
+        fade: root.fade;
+        Card {
+            x: 22px;
+            y: 18px;
+            width: 96px;
+            height: 148px;
+            Label { y: 10px; height: 18px; text: Pages.month; horizontal-alignment: center; color: #ff453a; font-size: 13px; font-weight: 600; }
+            Label { y: 29px; height: 14px; text: Pages.year; horizontal-alignment: center; color: #8e8e93; font-size: 11px; }
+            Label { y: 46px; height: 70px; text: Pages.day-number; horizontal-alignment: center; font-size: 54px; font-weight: 600; }
+            Label { y: 120px; height: 16px; text: Pages.weekday; horizontal-alignment: center; color: #a1a1a6; }
+        }
+        for name[i] in Pages.weekdays: Label {
+            x: 136px + i * 31px;
+            y: 18px;
+            width: 31px;
+            height: 16px;
+            text: name;
+            horizontal-alignment: center;
+            color: #8e8e93;
+            font-size: 11px;
+        }
+        for day[i] in Pages.days: Rectangle {
+            x: 136px + mod(i, 7) * 31px;
+            y: 38px + floor(i / 7) * self.height;
+            width: 31px;
+            height: 128px / ceil(Pages.days.length / 7);
+            if day.today: Rectangle { width: 22px; height: 22px; border-radius: 11px; background: #ff453a; }
+            Label {
+                text: day.label;
+                horizontal-alignment: center;
+                color: day.today || !day.weekend ? white : #7c7c80;
+                font-weight: day.today ? 700 : 500;
+            }
+        }
+    }
+
+    // Weather
+    Page {
+        current: root.page == 3;
+        fade: root.fade;
+        if !Pages.weather-ready: VerticalLayout {
+            alignment: center;
+            spacing: 10px;
+            Label { text: Pages.weather-message; horizontal-alignment: center; font-size: 13px; }
+            if Pages.weather-needs-place: HorizontalLayout {
+                alignment: center;
+                Pill { text: "Ort eingeben"; clicked => { Pages.settings(); } }
+            }
+        }
+        if Pages.weather-ready: Rectangle {
+            Label { x: 24px; y: 18px; width: 200px; height: 22px; text: Pages.weather-name; font-size: 17px; font-weight: 600; }
+            Label { x: 24px; y: 41px; width: 200px; height: 16px; text: Pages.weather-text; color: #d1d1d6; font-size: 13px; }
+            Label { x: 24px; y: 58px; width: 200px; height: 14px; text: Pages.weather-details; color: #a1a1a6; font-size: 11px; }
+            Label { x: 24px; y: 73px; width: 200px; height: 14px; text: Pages.weather-air; color: #a1a1a6; font-size: 11px; }
+            Image { x: 226px; y: 22px; width: 52px; height: 52px; source: Pages.weather-icon; }
+            Label { x: 280px; y: 18px; width: 76px; height: 56px; text: Pages.weather-temperature; horizontal-alignment: right; font-size: 40px; font-weight: 300; }
+            Rectangle { x: 24px; y: 94px; width: 332px; height: 1px; background: #2c2c2e; }
+            for hour[i] in Pages.hours: Rectangle {
+                x: 24px + i * (332px / 6);
+                y: 102px;
+                width: 332px / 6;
+                height: 70px;
+                Label { y: 0; height: 16px; text: hour.time; horizontal-alignment: center; color: #a1a1a6; font-size: 11px; }
+                Image { x: (parent.width - self.width) / 2; y: 20px; width: 24px; height: 24px; source: hour.icon; }
+                Label { y: 48px; height: 18px; text: hour.temperature; horizontal-alignment: center; font-size: 13px; font-weight: 500; }
+            }
+        }
+    }
+
+    // System
+    Page {
+        current: root.page == 4;
+        fade: root.fade;
+        for meter[i] in Pages.meters: Card {
+            x: 22px + mod(i, 2) * 172px;
+            y: 18px + floor(i / 2) * 51px;
+            width: 164px;
+            height: 45px;
+            Label { x: 12px; y: 4px; width: 140px; height: 14px; text: meter.name; color: #8e8e93; font-size: 11px; }
+            Label { x: 12px; y: 18px; width: 144px; height: 16px; text: meter.value; font-size: 11px; font-weight: 500; }
+            if meter.share >= 0: Rectangle {
+                x: 12px;
+                y: 36px;
+                width: 140px;
+                height: 3px;
+                border-radius: 1.5px;
+                background: #3a3a3c;
+                Rectangle {
+                    x: 0;
+                    width: parent.width * clamp(meter.share, 0, 1);
+                    height: 3px;
+                    border-radius: 1.5px;
+                    background: meter.share > 0.9 ? #ff453a : #64d2ff;
+                }
+            }
+        }
+    }
+
+    // Battery and devices
+    Page {
+        current: root.page == 5;
+        fade: root.fade;
+        for device[i] in Pages.devices: Card {
+            x: 22px;
+            y: 18px + i * 51px;
+            width: 336px;
+            height: 45px;
+            Label { x: 14px; y: 6px; width: 220px; height: 17px; text: device.name; font-size: 13px; font-weight: 500; }
+            Label { x: 14px; y: 25px; width: 220px; height: 14px; text: device.note; color: #8e8e93; font-size: 11px; }
+            Label { x: 240px; width: 46px; text: device.percent + " %"; horizontal-alignment: right; font-size: 13px; }
+            Rectangle {
+                x: 294px;
+                width: 30px;
+                height: 14px;
+                border-radius: 4px;
+                background: #3a3a3c;
+                Rectangle {
+                    x: 2px;
+                    y: 2px;
+                    width: 26px * device.percent / 100;
+                    height: 10px;
+                    border-radius: 2.5px;
+                    background: device.percent > 20 ? #30d158 : #ff453a;
+                }
+            }
+        }
+        if Pages.devices.length == 0: Label { text: "Kein Akku gefunden"; horizontal-alignment: center; color: #8e8e93; }
+    }
+
+    // Downloads
+    Page {
+        current: root.page == 6;
+        fade: root.fade;
+        Label { x: 24px; y: 14px; width: 120px; height: 20px; text: "Downloads"; font-size: 13px; font-weight: 600; }
+        Label {
+            x: 256px;
+            y: 14px;
+            width: 100px;
+            height: 20px;
+            text: "Ordner öffnen";
+            horizontal-alignment: right;
+            color: folder.has-hover ? white : #0a84ff;
+            folder := TouchArea { clicked => { Pages.open-downloads(); } }
+        }
+        for file[i] in Pages.files: Card {
+            x: 22px;
+            y: 42px + i * 42px;
+            width: 336px;
+            height: 36px;
+            background: touch.has-hover ? #2c2c2e : #1c1c1e;
+            accessible-role: button;
+            accessible-label: file.name + ", " + file.note;
+            Label { x: 12px; y: 3px; width: 312px; height: 16px; text: file.name; font-weight: 500; }
+            Label { x: 12px; y: 19px; width: 312px; height: 14px; text: file.note; color: #8e8e93; font-size: 11px; }
+            touch := TouchArea { clicked => { Pages.open-file(file.path); } }
+        }
+        if Pages.files.length == 0: Label { text: "Noch keine Downloads"; horizontal-alignment: center; color: #8e8e93; }
+    }
+}

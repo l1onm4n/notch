@@ -1,0 +1,432 @@
+import { AboutSlint, Button, CheckBox, LineEdit, Slider, ScrollView } from "std-widgets.slint";
+import { Label, Glyph } from "common.slint";
+import { MorePages, Pages } from "pages.slint";
+export { Pages }
+
+component RoundButton inherits Rectangle {
+    in property <string> path;
+    in property <string> label;
+    in property <color> accent;
+    in property <bool> enabled: true;
+    callback clicked();
+    height: self.width;
+    border-radius: self.width / 2;
+    opacity: enabled ? 1 : 0.35;
+    background: touch.pressed ? #ffffff3d : touch.has-hover ? #ffffff29 : #ffffff12;
+    animate background { duration: 120ms; }
+    accessible-role: button;
+    accessible-label: label;
+    accessible-action-default => { root.clicked(); }
+    Glyph {
+        width: 24px * root.width / 44px;
+        height: self.width;
+        commands: root.path;
+        fill: root.accent;
+        stroke: root.accent;
+    }
+    touch := TouchArea { clicked => { if root.enabled { root.clicked(); } } }
+}
+
+// The whole notch as one shape: progress 0 is the bare notch, 1 the open player.
+// Player layout modelled on "Dynamic Island for Windows" (MIT, devcode90).
+export component Notch inherits Window {
+    title: "Notch";
+    no-frame: true;
+    always-on-top: true;
+    background: transparent;
+
+    // Settings
+    in property <length> idle-width: 184px;
+    in property <length> music-width: 264px;
+    in property <length> corner-radius: 32px;
+    in property <float> player-scale: 1;
+    in property <float> speed: 1;
+    in property <float> bounce: 0.45;
+    in property <bool> open-on-hover: true;
+    in property <duration> hover-delay: 150ms;
+
+    // Music
+    in property <bool> active; // playing or paused
+    in property <bool> playing;
+    in property <string> track;
+    in property <string> artist;
+    in property <string> app;
+    in property <image> cover;
+    in property <bool> has-cover;
+    in property <color> accent: white;
+    in property <float> position; // seconds
+    in property <float> length;
+    in property <string> position-text;
+    in property <string> remaining-text;
+    in property <bool> can-previous;
+    in property <bool> can-next;
+    in property <bool> can-seek;
+
+    // Clock
+    in property <string> time;
+    in property <string> date;
+
+    // Pages
+    in property <[int]> order;
+    in property <int> first-page;
+    in-out property <int> page;
+
+    callback turn(int);
+    callback play-pause();
+    callback previous();
+    callback next();
+    callback seek(float);
+    callback settings();
+    callback resize(length, length);
+    callback visible-page(int); // -1 while closed
+
+    in property <bool> pinned; // stays open without the pointer
+    property <bool> open;
+    property <bool> held-closed;
+    property <bool> expanded; // the window is large while the notch is open or moving
+    public function show-open() {
+        root.page = root.first-page;
+        root.expanded = true;
+        root.open = true;
+    }
+    changed open => { root.visible-page(root.open ? root.page : -1); }
+    changed page => { root.visible-page(root.open ? root.page : -1); }
+
+    property <float> progress: open ? 1 : 0;
+    animate progress {
+        duration: (root.open ? 420ms : 300ms) / root.speed;
+        // Curves take only fixed numbers, so the bounce has three strengths
+        easing: !root.open || root.bounce < 0.15 ? cubic-bezier(0.33, 1, 0.68, 1)
+            : root.bounce < 0.65 ? cubic-bezier(0.34, 1.4, 0.64, 1) : cubic-bezier(0.34, 1.85, 0.64, 1);
+    }
+    pure function mix(a: length, b: length) -> length { return a + (b - a) * root.progress; }
+
+    property <bool> small: page == 0 && !active;
+    property <length> open-width: small ? 300px : 380px;
+    property <length> open-height: small ? 112px : 184px;
+    animate open-width, open-height { duration: 260ms; easing: ease-out; }
+    property <length> bar-height: 30px;
+    property <length> target-width: active ? music-width : idle-width;
+    property <length> closed-width: target-width;
+    animate closed-width { duration: 380ms; easing: cubic-bezier(0.34, 1.4, 0.64, 1); }
+    property <length> slot-width: 0px; // closed window; grows at once, shrinks after the animation
+    changed target-width => { if self.target-width > root.slot-width { root.slot-width = self.target-width; } }
+    Timer {
+        interval: 450ms;
+        running: !root.expanded && root.slot-width != root.target-width;
+        triggered => { root.slot-width = root.target-width; }
+    }
+    Timer {
+        interval: 320ms / root.speed;
+        running: !root.open && root.expanded;
+        triggered => { root.expanded = false; }
+    }
+
+    property <length> window-width: expanded ? 450px * max(1, player-scale) : max(slot-width, target-width) + 16px;
+    property <length> window-height: expanded ? 220px * max(1, player-scale) : bar-height;
+    changed window-width => { root.resize(self.window-width, self.window-height); }
+    changed window-height => { root.resize(self.window-width, self.window-height); }
+    public function apply-size() {
+        root.slot-width = root.target-width;
+        root.resize(self.window-width, self.window-height);
+    }
+
+    property <length> ear: 6px + 6px * progress;
+    property <length> corner: mix(10px, corner-radius);
+    property <float> start-shown: page == 0 ? 1 : 0;
+    animate start-shown { duration: 200ms; }
+    // Cover and bars belong to the closed notch too, so they fade out while it opens on another page
+    property <float> closed-shown: max(start-shown, 1 - min(1, progress / 0.35));
+    property <float> content-opacity: clamp((progress - 0.45) / 0.45, 0, 1);
+
+    notch := TouchArea {
+        width: body.width + 2 * root.ear;
+        height: root.mix(root.bar-height, root.open-height);
+        x: (parent.width - self.width) / 2;
+        y: 0;
+        transform-origin: { x: self.width / 2, y: 0px };
+        transform-scale-x: 1 + (root.player-scale - 1) * root.progress;
+        transform-scale-y: self.transform-scale-x;
+        changed has-hover => {
+            if !self.has-hover { root.held-closed = false; }
+            else if root.expanded && !root.held-closed { root.open = true; }
+        }
+        clicked => { if !root.open { root.show-open(); } }
+        pointer-event(event) => {
+            if event.kind == PointerEventKind.up && event.button == PointerEventButton.right { root.open = false; root.held-closed = true; root.settings(); }
+            if event.kind == PointerEventKind.up && event.button == PointerEventButton.middle && !root.open { root.play-pause(); }
+        }
+        scroll-event(event) => {
+            if root.open && !wheel-pause.running && (event.delta-y != 0 || event.delta-x != 0) {
+                root.turn((event.delta-y != 0 ? event.delta-y : event.delta-x) > 0 ? -1 : 1);
+                wheel-pause.running = true;
+            }
+            accept
+        }
+        wheel-pause := Timer {
+            interval: 220ms;
+            running: false;
+            triggered => { self.running = false; }
+        }
+        Timer {
+            interval: root.hover-delay;
+            running: root.open-on-hover && notch.has-hover && !root.expanded && !root.held-closed;
+            triggered => { root.show-open(); }
+        }
+        Timer {
+            interval: 250ms;
+            running: root.open && !notch.has-hover && !root.pinned;
+            triggered => { root.open = false; }
+        }
+
+        Path {
+            width: 100%;
+            height: 100%;
+            property <float> w: self.width / 1px;
+            property <float> h: self.height / 1px;
+            property <float> e: root.ear / 1px;
+            property <float> c: root.corner / 1px;
+            viewbox-width: self.w;
+            viewbox-height: self.h;
+            fill: black;
+            commands: "M 0 0 L " + w + " 0 Q " + (w - e) + " 0 " + (w - e) + " " + e
+                + " L " + (w - e) + " " + (h - c) + " A " + c + " " + c + " 0 0 1 " + (w - e - c) + " " + h
+                + " L " + (e + c) + " " + h + " A " + c + " " + c + " 0 0 1 " + e + " " + (h - c)
+                + " L " + e + " " + e + " Q " + e + " 0 0 0 Z";
+        }
+
+        body := Rectangle {
+            x: root.ear;
+            y: 0;
+            width: root.mix(root.closed-width, root.open-width);
+            clip: true;
+
+            if root.active && root.closed-shown > 0: Rectangle {
+                x: root.mix(10px, 24px);
+                y: root.mix((root.bar-height - 20px) / 2, 22px);
+                width: root.mix(20px, 64px);
+                height: self.width;
+                border-radius: root.mix(5px, 14px);
+                background: #1c1c1e;
+                clip: true;
+                opacity: root.closed-shown;
+                if root.has-cover: Image { width: 100%; height: 100%; source: root.cover; image-fit: ImageFit.cover; }
+                if !root.has-cover: Glyph {
+                    width: parent.width / 2;
+                    height: self.width;
+                    commands: "M9 18 A3 3 0 1 1 9 17.9 M9 18 L9 5 L19 3 L19 16 M19 16 A3 3 0 1 1 19 15.9";
+                    stroke: root.accent;
+                }
+            }
+
+            // shortcut: bars are animated, not driven by real audio
+            if root.active && root.closed-shown > 0: Rectangle {
+                property <length> bar-max: root.mix(14px, 22px);
+                width: 25px;
+                height: self.bar-max;
+                x: parent.width - self.width - root.mix(12px, 26px);
+                y: root.mix(root.bar-height / 2, 54px) - self.height / 2;
+                opacity: root.closed-shown * (root.playing ? 1 : 0.5);
+                for factor[i] in [1.0, 1.37, 0.83, 1.61, 1.13, 0.71]: Rectangle {
+                    x: i * 4.5px;
+                    y: (parent.height - self.height) / 2;
+                    width: 2.5px;
+                    height: root.playing
+                        ? 3px + (parent.bar-max - 3px) * abs(sin(animation-tick() / 1ms * factor * 0.25deg + i * 50deg))
+                        : 3px;
+                    border-radius: 1.25px;
+                    background: root.accent;
+                }
+            }
+
+            // Open player
+            if root.active && root.content-opacity > 0 && root.start-shown > 0: Rectangle {
+                opacity: root.content-opacity * root.start-shown;
+                Label { x: 104px; y: 24px; width: parent.width - 178px; height: 20px; text: root.track; font-size: 15px; font-weight: 600; }
+                Label { x: 104px; y: 46px; width: parent.width - 178px; height: 17px; text: root.artist; color: #a1a1a6; font-size: 13px; }
+                Label { x: 104px; y: 65px; width: parent.width - 178px; height: 15px; text: root.app; color: #6e6e73; font-size: 11px; }
+
+                if root.length > 0: Rectangle {
+                    x: 24px;
+                    y: 102px;
+                    width: parent.width - 48px;
+                    height: 16px;
+                    Label { x: 0; width: 40px; text: root.position-text; color: #8e8e93; font-size: 11px; }
+                    Label { x: parent.width - 40px; width: 40px; text: root.remaining-text; horizontal-alignment: right; color: #8e8e93; font-size: 11px; }
+                    groove := Rectangle {
+                        x: 44px;
+                        width: parent.width - 88px;
+                        height: seek-area.has-hover ? 7px : 5px;
+                        border-radius: self.height / 2;
+                        background: #2c2c2e;
+                        Rectangle {
+                            x: 0;
+                            width: max(parent.height, parent.width * clamp(root.position / max(1, root.length), 0, 1));
+                            border-radius: parent.border-radius;
+                            background: root.accent;
+                        }
+                    }
+                    seek-area := TouchArea {
+                        x: 44px;
+                        width: parent.width - 88px;
+                        clicked => { if root.can-seek { root.seek(root.length * clamp(self.mouse-x / self.width, 0, 1)); } }
+                    }
+                }
+
+                Rectangle {
+                    x: (parent.width - self.width) / 2;
+                    y: 126px;
+                    width: 156px;
+                    height: 44px;
+                    RoundButton {
+                        x: 0; y: 5px; width: 34px; accent: root.accent;
+                        label: "Zurück";
+                        path: "M12 7 L5 12 L12 17 Z M20 7 L13 12 L20 17 Z";
+                        enabled: root.can-previous;
+                        clicked => { root.previous(); }
+                    }
+                    RoundButton {
+                        x: 56px; y: 0; width: 44px; accent: root.accent;
+                        label: root.playing ? "Pause" : "Wiedergabe";
+                        path: root.playing ? "M7 5 L9 5 L9 19 L7 19 Z M15 5 L17 5 L17 19 L15 19 Z" : "M8 5 L19 12 L8 19 Z";
+                        clicked => { root.play-pause(); }
+                    }
+                    RoundButton {
+                        x: 122px; y: 5px; width: 34px; accent: root.accent;
+                        label: "Weiter";
+                        path: "M4 7 L11 12 L4 17 Z M12 7 L19 12 L12 17 Z";
+                        enabled: root.can-next;
+                        clicked => { root.next(); }
+                    }
+                }
+            }
+
+            // Nothing playing: clock
+            if !root.active && root.content-opacity > 0 && root.start-shown > 0: Rectangle {
+                opacity: root.content-opacity * root.start-shown;
+                Label { y: 24px; height: 44px; text: root.time; horizontal-alignment: center; font-size: 36px; font-weight: 600; }
+                Label { y: 70px; height: 18px; text: root.date; horizontal-alignment: center; color: #a1a1a6; font-size: 13px; }
+            }
+
+            if root.expanded: MorePages {
+                x: (parent.width - self.width) / 2;
+                y: 0;
+                page: root.page;
+                fade: root.content-opacity;
+                music: root.active;
+            }
+
+            if root.content-opacity > 0: Rectangle {
+                property <length> step: 11px;
+                x: parent.width - 17px;
+                width: 14px;
+                height: root.order.length * self.step;
+                y: (parent.height - self.height) / 2;
+                opacity: root.content-opacity;
+                for id[i] in root.order: TouchArea {
+                    y: i * parent.step;
+                    width: 14px;
+                    height: parent.step;
+                    clicked => { root.page = id; }
+                    Rectangle {
+                        width: 5px;
+                        height: root.page == id ? 10px : 5px;
+                        border-radius: 2.5px;
+                        background: root.page == id ? white : #5a5a5e;
+                        animate height { duration: 180ms; }
+                    }
+                }
+            }
+        }
+    }
+}
+
+component Setting inherits HorizontalLayout {
+    in property <string> name;
+    in property <string> unit;
+    in property <float> minimum;
+    in property <float> maximum;
+    in-out property <float> value;
+    callback changed-by-user();
+    spacing: 10px;
+    Text { text: root.name; width: 190px; vertical-alignment: center; }
+    Slider {
+        minimum: root.minimum;
+        maximum: root.maximum;
+        value: root.value;
+        changed(v) => { root.value = round(v); root.changed-by-user(); }
+    }
+    Text { text: round(root.value) + root.unit; width: 60px; vertical-alignment: center; horizontal-alignment: right; }
+}
+
+export struct Tab { id: int, name: string, shown: bool }
+
+export component Settings inherits Window {
+    title: "Notch – Einstellungen";
+    icon: @image-url("../assets/icon.svg");
+    min-width: 560px;
+    preferred-width: 560px;
+    preferred-height: 700px;
+
+    in-out property <float> speed;
+    in-out property <float> bounce;
+    in-out property <float> player-scale;
+    in-out property <float> idle-width;
+    in-out property <float> music-width;
+    in-out property <float> corner-radius;
+    in-out property <bool> open-on-hover;
+    in-out property <float> hover-delay;
+    in-out property <bool> cover-color;
+    in-out property <string> weather-place;
+    in property <[Tab]> tabs;
+
+    callback changed-by-user();
+    callback move-tab(int, int);
+    callback show-tab(int, bool);
+
+    ScrollView {
+        content-width: self.visible-width;
+        VerticalLayout {
+            padding: 16px;
+            spacing: 8px;
+            alignment: start;
+            Setting { name: "Tempo der Animationen"; unit: " %"; minimum: 25; maximum: 300; value <=> root.speed; changed-by-user => { root.changed-by-user(); } }
+            Setting { name: "Nachfedern"; unit: ""; minimum: 0; maximum: 100; value <=> root.bounce; changed-by-user => { root.changed-by-user(); } }
+            Setting { name: "Größe der offenen Notch"; unit: " %"; minimum: 80; maximum: 160; value <=> root.player-scale; changed-by-user => { root.changed-by-user(); } }
+            Setting { name: "Breite ohne Musik"; unit: " px"; minimum: 80; maximum: 300; value <=> root.idle-width; changed-by-user => { root.changed-by-user(); } }
+            Setting { name: "Breite mit Musik"; unit: " px"; minimum: 120; maximum: 380; value <=> root.music-width; changed-by-user => { root.changed-by-user(); } }
+            Setting { name: "Rundung unten"; unit: " px"; minimum: 8; maximum: 48; value <=> root.corner-radius; changed-by-user => { root.changed-by-user(); } }
+            CheckBox { text: "Beim Darüberfahren öffnen"; checked <=> root.open-on-hover; toggled => { root.changed-by-user(); } }
+            Setting { name: "Verzögerung dabei"; unit: " ms"; minimum: 0; maximum: 1000; value <=> root.hover-delay; changed-by-user => { root.changed-by-user(); } }
+            CheckBox { text: "Farbe aus dem Cover übernehmen"; checked <=> root.cover-color; toggled => { root.changed-by-user(); } }
+            HorizontalLayout {
+                spacing: 10px;
+                Text { text: "Ort für das Wetter"; width: 190px; vertical-alignment: center; }
+                LineEdit { text <=> root.weather-place; placeholder-text: "z. B. Berlin"; accepted => { root.changed-by-user(); } }
+                Button { text: "Übernehmen"; clicked => { root.changed-by-user(); } }
+            }
+            Text { text: "Seiten (Reihenfolge und Auswahl)"; font-weight: 700; }
+            for tab[i] in root.tabs: HorizontalLayout {
+                spacing: 8px;
+                CheckBox { text: tab.name; checked: tab.shown; horizontal-stretch: 1; toggled => { root.show-tab(tab.id, self.checked); } }
+                Button { text: "↑"; enabled: i > 0; accessible-label: tab.name + " nach oben"; clicked => { root.move-tab(tab.id, -1); } }
+                Button { text: "↓"; enabled: i < root.tabs.length - 1; accessible-label: tab.name + " nach unten"; clicked => { root.move-tab(tab.id, 1); } }
+            }
+            HorizontalLayout {
+                alignment: start;
+                AboutSlint { }
+            }
+        }
+    }
+}
+
+export component Tray inherits SystemTrayIcon {
+    callback settings();
+    callback quit();
+    icon: @image-url("../assets/icon.svg");
+    tooltip: "Notch";
+    Menu {
+        MenuItem { title: "Einstellungen"; activated => { root.settings(); } }
+        MenuItem { title: "Beenden"; activated => { root.quit(); } }
+    }
+}

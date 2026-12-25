@@ -1,0 +1,33 @@
+[package]
+name = "notch"
+version = "0.1.0"
+edition = "2024"
+description = "A macOS style notch for Linux and Windows"
+license = "MIT"
+repository = "https://github.com/l1onm4n/notch"
+
+[dependencies]
+chrono = "0.4.46"
+dirs = "7.0.0"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+open = "5.4.5"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2", "accessibility", "backend-winit-x11", "renderer-femtovg", "system-tray", "unstable-winit-030"] }
+sysinfo = "0.40.5"
+ureq = "3.6.0"
+
+[build-dependencies]
+slint-build = "1.19"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# Loaded at runtime, so building needs no fontconfig headers
+fontique = { version = "0.12", default-features = false, features = ["fontconfig-dlopen"] }
+zbus = "5"
+
+[target."cfg(windows)".dependencies]
+windows = { version = "0.101.0", features = ["Media_Control", "Storage_Streams", "Win32_System_Power", "Foundation"] }
+
+[profile.release]
+strip = true
+lto = "thin"

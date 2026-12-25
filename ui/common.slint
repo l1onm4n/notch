@@ -1,0 +1,38 @@
+export struct Line { text: string }
+export struct Day { label: string, today: bool, weekend: bool }
+export struct Hour { time: string, icon: image, temperature: string }
+export struct Meter { name: string, value: string, share: float }
+export struct Device { name: string, note: string, percent: int }
+export struct FileRow { name: string, note: string, path: string }
+
+export component Label inherits Text {
+    color: white;
+    font-size: 12px;
+    overflow: elide;
+    vertical-alignment: center;
+}
+
+export component Card inherits Rectangle {
+    border-radius: 10px;
+    background: #1c1c1e;
+}
+
+export component Glyph inherits Path {
+    viewbox-width: 24;
+    viewbox-height: 24;
+    stroke-width: 1.5px;
+}
+
+export component Pill inherits Rectangle {
+    in property <string> text;
+    callback clicked();
+    width: label.preferred-width + 28px;
+    height: 28px;
+    border-radius: 14px;
+    background: touch.has-hover ? #3a3a3c : #2c2c2e;
+    accessible-role: button;
+    accessible-label: text;
+    accessible-action-default => { root.clicked(); }
+    label := Label { text: root.text; }
+    touch := TouchArea { clicked => { root.clicked(); } }
+}
