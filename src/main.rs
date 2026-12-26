@@ -407,6 +407,7 @@ fn open_settings(ui: &Notch, app: &Rc<RefCell<App>>, slot: &Rc<RefCell<Option<Se
         window.set_open_on_hover(config.open_on_hover);
         window.set_hover_delay(config.hover_delay);
         window.set_cover_color(config.cover_color);
+        window.set_always_animate(config.always_animate);
         window.set_weather_place(config.weather_place.as_str().into());
         window.set_tabs(tabs(config));
     }
@@ -445,6 +446,7 @@ fn open_settings(ui: &Notch, app: &Rc<RefCell<App>>, slot: &Rc<RefCell<Option<Se
                 c.open_on_hover = w.get_open_on_hover();
                 c.hover_delay = w.get_hover_delay();
                 c.cover_color = w.get_cover_color();
+                c.always_animate = w.get_always_animate();
                 c.weather_place = place;
             }
             commit();
@@ -510,6 +512,14 @@ fn place(ui: &Notch, width: f32, height: f32) {
         let x = at.x + (size.width as i32 - (width * scale) as i32) / 2;
         window.set_position(slint::PhysicalPosition::new(x, at.y));
     }
+}
+
+/// Slint skips animations while Windows has its animation effects off, and asks again whenever
+/// a window gets the focus, so this has to be repeated. There is no public call for it.
+#[cfg(windows)]
+fn always_animate(ui: &Notch) {
+    use slint::private_unstable_api::re_exports::WindowInner;
+    WindowInner::from_pub(ui.window()).context().set_motion_preference(Default::default());
 }
 
 /// The first window is the notch: no frame, not in the task bar, above the panels.
@@ -659,6 +669,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let (ui, app, page) = (ui.as_weak(), app.clone(), page.clone());
         move || {
             if let Some(ui) = ui.upgrade() {
+                #[cfg(windows)]
+                if app.borrow().config.always_animate {
+                    always_animate(&ui);
+                }
                 tick(&ui, &mut app.borrow_mut(), &ui.as_weak(), page.load(Ordering::Relaxed));
             }
         }

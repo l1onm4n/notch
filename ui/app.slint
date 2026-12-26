@@ -377,6 +377,7 @@ export component Settings inherits Window {
     in-out property <bool> open-on-hover;
     in-out property <float> hover-delay;
     in-out property <bool> cover-color;
+    in-out property <bool> always-animate;
     in-out property <string> weather-place;
     in property <[Tab]> tabs;
 
@@ -399,6 +400,7 @@ export component Settings inherits Window {
             CheckBox { text: "Beim Darüberfahren öffnen"; checked <=> root.open-on-hover; toggled => { root.changed-by-user(); } }
             Setting { name: "Verzögerung dabei"; unit: " ms"; minimum: 0; maximum: 1000; value <=> root.hover-delay; changed-by-user => { root.changed-by-user(); } }
             CheckBox { text: "Farbe aus dem Cover übernehmen"; checked <=> root.cover-color; toggled => { root.changed-by-user(); } }
+            if Platform.os == OperatingSystemType.windows: CheckBox { text: "Animieren, auch wenn Windows Animationen ausschaltet"; checked <=> root.always-animate; toggled => { root.changed-by-user(); } }
             HorizontalLayout {
                 spacing: 10px;
                 Text { text: "Ort für das Wetter"; width: 190px; vertical-alignment: center; }

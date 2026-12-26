@@ -38,6 +38,9 @@ beim ersten Start warnen: „Weitere Informationen", dann „Trotzdem ausführen
 Soll Notch beim Anmelden starten, leg eine Verknüpfung in den Autostart-Ordner
 (`Win+R`, dann `shell:startup`). Beenden: Rechtsklick auf das Symbol neben der Uhr.
 
+Öffnet die Notch ohne Animation, sind in Windows die Animationseffekte ausgeschaltet. Setz dann in den
+Einstellungen der Notch den Haken bei „Animieren, auch wenn Windows Animationen ausschaltet".
+
 ## Bauen
 
 Du brauchst [Rust](https://rustup.rs) ab Version 1.95.
@@ -59,6 +62,19 @@ Das Programm liegt danach unter `target/release/notch` (Windows: `notch.exe`).
 - Unter Linux läuft die Notch über X11, unter Wayland also über XWayland.
 - Das Symbol neben der Uhr braucht unter GNOME die Erweiterung *AppIndicator*.
 - Die Balken neben der Musik sind eine Animation, sie folgen nicht dem Ton.
+
+## Verbrauch
+
+Gemessen unter Windows 11 (Core i5-12400F, RTX 4060 Ti, Bildschirm mit 240 Hz):
+
+| Zustand | Prozessor gesamt | Grafikkarte | Arbeitsspeicher |
+|---|---|---|---|
+| Ruhe, keine bewegten Balken | unter 0,1 % | 0 % | rund 35 MB |
+| Musik läuft, Notch geschlossen | rund 2 % | rund 2 % | rund 40 MB |
+| Musik läuft, Player offen | rund 2 % | rund 2 % | rund 40 MB |
+| Seite „System" offen | rund 0,1 % | 0 % | rund 45 MB |
+
+Die Last bei laufender Musik kommt von den bewegten Balken, die mit jedem Bild neu gezeichnet werden.
 
 ## Dienste und Danke
 

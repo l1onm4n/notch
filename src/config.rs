@@ -15,6 +15,8 @@ pub struct Config {
     pub open_on_hover: bool,
     pub hover_delay: f32, // ms
     pub cover_color: bool,
+    /// Windows only: animate although its animation effects are switched off
+    pub always_animate: bool,
     pub weather_place: String,
     pub tab_order: Vec<usize>,
     pub hidden_tabs: Vec<usize>,
@@ -32,6 +34,7 @@ impl Default for Config {
             open_on_hover: true,
             hover_delay: 150.0,
             cover_color: true,
+            always_animate: false,
             weather_place: String::new(),
             tab_order: (0..PAGES.len()).collect(),
             hidden_tabs: Vec::new(),
