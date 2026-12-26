@@ -14,6 +14,21 @@ Musik und Uhr, Songtext, Kalender, Wetter, System, Akku, Downloads.
 
 > **Stand:** Unter Linux (KDE Plasma) getestet. Die Windows-Version ist noch nie gebaut oder gestartet worden.
 
+## Installieren (Linux)
+
+Lade `notch-linux-x86_64.tar.gz` aus den [Releases](https://github.com/l1onm4n/notch/releases/latest), dann:
+
+```bash
+tar xzf notch-linux-x86_64.tar.gz
+```
+
+```bash
+./notch/install.sh --autostart
+```
+
+Ohne `--autostart` startet Notch nicht beim Anmelden, `--uninstall` entfernt es wieder.
+Es braucht einen 64-Bit-PC mit glibc ab 2.39 (z. B. Ubuntu 24.04, Debian 13, Fedora 40).
+
 ## Bauen
 
 Du brauchst [Rust](https://rustup.rs) ab Version 1.95.
@@ -23,8 +38,8 @@ cargo build --release
 ```
 
 Das Programm liegt danach unter `target/release/notch` (Windows: `notch.exe`).
-Soll es beim Anmelden starten, leg eine Verknüpfung in den Autostart-Ordner
-(Linux: `~/.config/autostart`, Windows: `Win+R`, dann `shell:startup`).
+Soll es unter Windows beim Anmelden starten, leg eine Verknüpfung in den Autostart-Ordner
+(`Win+R`, dann `shell:startup`).
 
 ## Unterschiede
 
