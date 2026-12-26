@@ -25,6 +25,7 @@ pub struct Track {
 pub enum Art {
     #[default]
     None,
+    #[cfg_attr(windows, allow(dead_code))]
     Url(String),
     #[cfg_attr(not(windows), allow(dead_code))]
     Bytes(Arc<Vec<u8>>),

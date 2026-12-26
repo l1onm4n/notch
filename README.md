@@ -12,7 +12,7 @@ Musik und Uhr, Songtext, Kalender, Wetter, System, Akku, Downloads.
   Wetterort, Reihenfolge der Seiten.
 - **Mittelklick** auf die geschlossene Notch: Play / Pause.
 
-> **Stand:** Unter Linux (KDE Plasma) getestet. Die Windows-Version ist noch nie gebaut oder gestartet worden.
+> **Stand:** Unter Linux (KDE Plasma) und Windows 11 getestet.
 
 ## Installieren (Linux)
 
@@ -29,6 +29,15 @@ tar xzf notch-linux-x86_64.tar.gz
 Ohne `--autostart` startet Notch nicht beim Anmelden, `--uninstall` entfernt es wieder.
 Es braucht einen 64-Bit-PC mit glibc ab 2.39 (z. B. Ubuntu 24.04, Debian 13, Fedora 40).
 
+## Installieren (Windows)
+
+Lade `notch-windows-x86_64.exe` aus den [Releases](https://github.com/l1onm4n/notch/releases/latest)
+und starte sie, eine Installation ist nicht nötig. Die Datei ist nicht signiert, deshalb kann Windows
+beim ersten Start warnen: „Weitere Informationen", dann „Trotzdem ausführen".
+
+Soll Notch beim Anmelden starten, leg eine Verknüpfung in den Autostart-Ordner
+(`Win+R`, dann `shell:startup`). Beenden: Rechtsklick auf das Symbol neben der Uhr.
+
 ## Bauen
 
 Du brauchst [Rust](https://rustup.rs) ab Version 1.95.
@@ -38,8 +47,6 @@ cargo build --release
 ```
 
 Das Programm liegt danach unter `target/release/notch` (Windows: `notch.exe`).
-Soll es unter Windows beim Anmelden starten, leg eine Verknüpfung in den Autostart-Ordner
-(`Win+R`, dann `shell:startup`).
 
 ## Unterschiede
 
@@ -47,6 +54,7 @@ Soll es unter Windows beim Anmelden starten, leg eine Verknüpfung in den Autost
 |---|---|---|
 | Musik | alle Player mit MPRIS | alles, was in der Windows-Medienanzeige erscheint |
 | Akku | Laptop und Geräte, die ihren Stand melden | nur der Laptop |
+| Temperatur | wenn der Rechner Sensoren meldet | oft nicht verfügbar, dann steht dort „–" |
 
 - Unter Linux läuft die Notch über X11, unter Wayland also über XWayland.
 - Das Symbol neben der Uhr braucht unter GNOME die Erweiterung *AppIndicator*.
